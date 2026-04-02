@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTML Sandbox</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #141418;
+    --border: #242428;
+    --accent: #e8ff47;
+    --accent2: #47c8ff;
+    --text: #e8e8ec;
+    --muted: #555560;
+    --error: #ff5f5f;
+    --tab-h: 42px;
+    --toolbar-h: 52px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* TOOLBAR */
+  .toolbar {
+    height: var(--toolbar-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+    color: var(--accent);
+    margin-right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .logo span {
+    color: var(--text);
+    opacity: 0.4;
+    font-size: 13px;
+    font-weight: 400;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .btn {
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0d0d0f;
+    font-weight: 600;
+  }
+  .btn.primary:hover { background: #d4eb30; border-color: #d4eb30; color: #0d0d0f; }
+
+  .btn-icon {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .spacer { flex: 1; }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+    flex-shrink: 0;
+  }
+  .status-dot.error { background: var(--error); animation: none; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* EDITOR PANEL */
+  .editor-panel {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    border-right: 2px solid var(--border);
+    transition: width 0.2s;
+  }
+  .editor-panel.full { width: 100%; }
+
+  .tabs {
+    height: var(--tab-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    padding: 0 12px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .tab {
+    height: 34px;
+    padding: 0 14px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: none;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: 4px 4px 0 0;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab.active {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--text);
+    border-bottom-color: var(--bg);
+    margin-bottom: -1px;
+  }
+  .tab .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+  .tab[data-tab="html"] .dot { background: #ff7043; }
+  .tab[data-tab="css"] .dot  { background: #42a5f5; }
+  .tab[data-tab="js"] .dot   { background: var(--accent); }
+
+  .editor-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .editor-area {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: row;
+    overflow: hidden;
+  }
+  .editor-area.active { display: flex; }
+
+  .line-numbers {
+    padding: 16px 10px 16px 14px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: right;
+    user-select: none;
+    min-width: 44px;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  textarea {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    border: none;
+    outline: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.7;
+    padding: 16px 16px;
+    resize: none;
+    overflow: auto;
+    tab-size: 2;
+    white-space: pre;
+  }
+  textarea::selection { background: rgba(232, 255, 71, 0.15); }
+  textarea::-webkit-scrollbar { width: 6px; height: 6px; }
+  textarea::-webkit-scrollbar-track { background: transparent; }
+  textarea::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* PREVIEW PANEL */
+  .preview-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .preview-toolbar {
+    height: var(--tab-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .preview-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .device-btns {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  iframe {
+    flex: 1;
+    border: none;
+    background: #fff;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* CONSOLE */
+  .console-panel {
+    height: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    overflow: hidden;
+    transition: height 0.2s;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .console-panel.open { height: 150px; }
+
+  .console-header {
+    height: 32px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .console-title {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .console-clear {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .console-clear:hover { color: var(--error); }
+
+  .console-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 14px;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .console-log::-webkit-scrollbar { width: 4px; }
+  .console-log::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .log-entry { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .log-entry.log-error { color: var(--error); }
+  .log-entry.log-warn  { color: #ffc107; }
+  .log-entry.log-info  { color: var(--accent2); }
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg  { flex: 1; word-break: break-all; }
+
+  /* SPLITTER */
+  .splitter {
+    width: 4px;
+    background: var(--border);
+    cursor: col-resize;
+    transition: background 0.15s;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .splitter:hover, .splitter.dragging { background: var(--accent); }
+
+  /* SETTINGS */
+  .settings-bar {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    height: 36px;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .settings-bar.open { display: flex; }
+  .settings-bar label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  .kbd {
+    background: var(--border);
+    color: var(--muted);
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    letter-spacing: 0.02em;
+  }
+
+  /* Анімація появи */
+  .toolbar, .main {
+    animation: fadeUp 0.3s ease both;
+  }
+  .main { animation-delay: 0.05s; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ff0000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="HTML Sandbox">
+  <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="logo">
+    ⟨/⟩ Sandbox
+    <span>v2</span>
+  </div>
+
+  <button class="btn primary" id="runBtn">▶ Run <span class="kbd">Ctrl+↵</span></button>
+  <button class="btn" id="clearBtn">✕ Clear</button>
+  <button class="btn" id="shareBtn">⇡ Copy</button>
+
+  <div class="spacer"></div>
+
+  <button class="btn btn-icon" title="Console" id="consoleBtn">⌘</button>
+  <button class="btn btn-icon" title="Settings" id="settingsBtn">⚙</button>
+  <div class="status-dot" id="statusDot"></div>
+</div>
+
+<div class="settings-bar" id="settingsBar">
+  <label>Font size:
+    <select id="fontSize">
+      <option value="11">11px</option>
+      <option value="12.5" selected>12.5px</option>
+      <option value="14">14px</option>
+      <option value="16">16px</option>
+    </select>
+  </label>
+  <label>Auto-run:
+    <input type="checkbox" id="autoRun" checked>
+  </label>
+  <label>Preview bg:
+    <select id="previewBg">
+      <option value="#fff" selected>White</option>
+      <option value="#0d0d0f">Dark</option>
+      <option value="transparent">Transparent</option>
+    </select>
+  </label>
+</div>
+
+<div class="main" id="main">
+  <div class="editor-panel" id="editorPanel">
+    <div class="tabs">
+      <button class="tab active" data-tab="html"><span class="dot"></span>HTML</button>
+      <button class="tab" data-tab="css"><span class="dot"></span>CSS</button>
+      <button class="tab" data-tab="js"><span class="dot"></span>JS</button>
+    </div>
+
+    <div class="editor-wrap">
+      <div class="editor-area active" id="area-html">
+        <div class="line-numbers" id="ln-html">1</div>
+        <textarea id="ed-html" spellcheck="false" placeholder="<!-- HTML тут -->"></textarea>
+      </div>
+      <div class="editor-area" id="area-css">
+        <div class="line-numbers" id="ln-css">1</div>
+        <textarea id="ed-css" spellcheck="false" placeholder="/* CSS тут */"></textarea>
+      </div>
+      <div class="editor-area" id="area-js">
+        <div class="line-numbers" id="ln-js">1</div>
+        <textarea id="ed-js" spellcheck="false" placeholder="// JS тут"></textarea>
+      </div>
+    </div>
+
+    <div class="console-panel" id="consolePanel">
+      <div class="console-header">
+        <span class="console-title">Console</span>
+        <button class="console-clear" id="consoleClear">clear</button>
+      </div>
+      <div class="console-log" id="consoleLog"></div>
+    </div>
+  </div>
+
+  <div class="splitter" id="splitter"></div>
+
+  <div class="preview-panel">
+    <div class="preview-toolbar">
+      <span class="preview-label">Preview</span>
+      <div class="device-btns">
+        <button class="btn btn-icon" id="reloadBtn" title="Reload">↻</button>
+      </div>
+    </div>
+    <iframe id="preview" sandbox="allow-scripts allow-modals"></iframe>
+  </div>
+</div>
+
+<script>
+const DEFAULT_HTML = `<div class="card">
+  <h1>Hello, Sandbox! 👋</h1>
+  <p>Пиши код — бачиш результат</p>
+  <button onclick="greet()">Click me</button>
+  <div id="out"></div>
+</div>`;
+
+const DEFAULT_CSS = `* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+}
+.card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 40px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+  max-width: 400px;
+  width: 90%;
+}
+h1 { font-size: 28px; margin-bottom: 10px; color: #1a1a2e; }
+p  { color: #666; margin-bottom: 24px; }
+button {
+  background: #e8ff47;
+  border: none;
+  padding: 12px 28px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+button:hover  { transform: scale(1.05); }
+button:active { transform: scale(0.97); }
+#out { margin-top: 16px; color: #555; font-size: 14px; }`;
+
+const DEFAULT_JS = `let count = 0;
+function greet() {
+  count++;
+  document.getElementById('out').textContent =
+    'Натиснуто ' + count + ' раз' + (count === 1 ? '' : 'и');
+  console.log('Click!', count);
+}`;
+
+// Init
+document.getElementById('ed-html').value = DEFAULT_HTML;
+document.getElementById('ed-css').value  = DEFAULT_CSS;
+document.getElementById('ed-js').value   = DEFAULT_JS;
+
+// Line numbers
+function updateLineNumbers(ta, ln) {
+  const lines = ta.value.split('\n').length;
+  ln.textContent = Array.from({length: lines}, (_, i) => i + 1).join('\n');
+}
+
+['html','css','js'].forEach(name => {
+  const ta = document.getElementById('ed-' + name);
+  const ln = document.getElementById('ln-' + name);
+  updateLineNumbers(ta, ln);
+  ta.addEventListener('input', () => {
+    updateLineNumbers(ta, ln);
+    if (autoRun) scheduleRun();
+  });
+  ta.addEventListener('scroll', () => { ln.scrollTop = ta.scrollTop; });
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = ta.selectionStart, end = ta.selectionEnd;
+      ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(end);
+      ta.selectionStart = ta.selectionEnd = s + 2;
+      updateLineNumbers(ta, ln);
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+  });
+});
+
+// Tabs
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.editor-area').forEach(a => a.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('area-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// Run
+let timer = null;
+let autoRun = true;
+document.getElementById('autoRun').addEventListener('change', e => { autoRun = e.target.checked; });
+
+function scheduleRun() {
+  clearTimeout(timer);
+  timer = setTimeout(run, 600);
+}
+
+function run() {
+  const html = document.getElementById('ed-html').value;
+  const css  = document.getElementById('ed-css').value;
+  const js   = document.getElementById('ed-js').value;
+  const bg   = document.getElementById('previewBg').value;
+
+  const dot = document.getElementById('statusDot');
+  dot.classList.remove('error');
+
+  const consoleScript = `
+    <script>
+    (function(){
+      const origLog   = console.log.bind(console);
+      const origWarn  = console.warn.bind(console);
+      const origError = console.error.bind(console);
+      function send(type, args) {
+        parent.postMessage({type:'console', level:type,
+          msg: args.map(a => typeof a === 'object' ? JSON.stringify(a,null,2) : String(a)).join(' ')}, '*');
+      }
+      console.log   = (...a) => { send('log', a);   origLog(...a); };
+      console.warn  = (...a) => { send('warn', a);  origWarn(...a); };
+      console.error = (...a) => { send('error', a); origError(...a); };
+      window.onerror = (msg,src,line) => {
+        send('error', [msg + ' (line ' + line + ')']);
+        parent.postMessage({type:'runtimeError'}, '*');
+      };
+    })();
+    <\/script>`;
+
+  const doc = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>body{background:${bg};}${css}</style>
+${consoleScript}
+</head>
+<body>
+${html}
+<script>${js}<\/script>
+</body>
+</html>`;
+
+  const iframe = document.getElementById('preview');
+  iframe.srcdoc = doc;
+}
+
+// Console messages from iframe
+window.addEventListener('message', e => {
+  if (!e.data) return;
+  if (e.data.type === 'console') {
+    addLog(e.data.level, e.data.msg);
+  }
+  if (e.data.type === 'runtimeError') {
+    document.getElementById('statusDot').classList.add('error');
+  }
+});
+
+function addLog(level, msg) {
+  const log = document.getElementById('consoleLog');
+  const el = document.createElement('div');
+  el.className = 'log-entry log-' + level;
+  const t = new Date().toLocaleTimeString('uk', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  el.innerHTML = `<span class="log-time">${t}</span><span class="log-msg">${escHtml(msg)}</span>`;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Buttons
+document.getElementById('runBtn').addEventListener('click', run);
+document.getElementById('reloadBtn').addEventListener('click', run);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.getElementById('ed-html').value = '';
+  document.getElementById('ed-css').value  = '';
+  document.getElementById('ed-js').value   = '';
+  ['html','css','js'].forEach(n => {
+    updateLineNumbers(document.getElementById('ed-' + n), document.getElementById('ln-' + n));
+  });
+  run();
+});
+document.getElementById('shareBtn').addEventListener('click', () => {
+  const data = {
+    html: document.getElementById('ed-html').value,
+    css:  document.getElementById('ed-css').value,
+    js:   document.getElementById('ed-js').value,
+  };
+  navigator.clipboard.writeText(JSON.stringify(data)).then(() => {
+    const btn = document.getElementById('shareBtn');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '⇡ Copy', 1500);
+  });
+});
+
+document.getElementById('consoleBtn').addEventListener('click', () => {
+  document.getElementById('consolePanel').classList.toggle('open');
+});
+document.getElementById('consoleClear').addEventListener('click', () => {
+  document.getElementById('consoleLog').innerHTML = '';
+});
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  document.getElementById('settingsBar').classList.toggle('open');
+});
+document.getElementById('fontSize').addEventListener('change', e => {
+  document.querySelectorAll('textarea').forEach(t => t.style.fontSize = e.target.value + 'px');
+});
+document.getElementById('previewBg').addEventListener('change', run);
+
+// Splitter drag
+const splitter = document.getElementById('splitter');
+const editorPanel = document.getElementById('editorPanel');
+let dragging = false, startX = 0, startW = 0;
+splitter.addEventListener('mousedown', e => {
+  dragging = true;
+  startX = e.clientX;
+  startW = editorPanel.offsetWidth;
+  splitter.classList.add('dragging');
+  document.body.style.userSelect = 'none';
+  document.body.style.cursor = 'col-resize';
+});
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const total = document.getElementById('main').offsetWidth;
+  const newW = Math.max(200, Math.min(total - 200, startW + e.clientX - startX));
+  editorPanel.style.width = newW + 'px';
+});
+document.addEventListener('mouseup', () => {
+  dragging = false;
+  splitter.classList.remove('dragging');
+  document.body.style.userSelect = '';
+  document.body.style.cursor = '';
+});
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+});
+
+// Initial run
+run();
+</script>
+</body>
+</html>
